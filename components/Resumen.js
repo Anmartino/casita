@@ -32,7 +32,7 @@ export default function Resumen({ d, abrirCargar }) {
   const ok = l => l.filter(x => x.monto !== 0).length;
   const G = items('gasto'), I = items('ingreso');
   const chips = (l, cls, tipo) => l.length
-    ? <div className="chips">{l.map(x => <button key={x.c.id} className={'chip ' + cls} onClick={() => abrirCargar({ prefill: { tipo, cat: x.c } })}>{x.c.nombre}</button>)}</div>
+    ? <div className="chips">{l.map(c => <button key={c.id} className={'chip ' + cls} onClick={() => abrirCargar({ prefill: { tipo, cat: c } })}>{c.nombre}</button>)}</div>
     : <div className="pill">Ninguno</div>;
 
   // --- KPIs ---
