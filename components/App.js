@@ -50,14 +50,16 @@ function Main({ uid }) {
   const [from, setFrom] = useState('resumen');
   const [form, setForm] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [error, setError] = useState('');
 
   const toast = useCallback((text, err) => {
     setMsg({ text, err });
     setTimeout(() => setMsg(null), err ? 4500 : 2400);
   }, []);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (yaSembre) => {
     try {
+      setError('');
       const cats = await traer('categorias', 'orden', 'nombre');
       if (!cats.length) {
         const a = await supabase.from('categorias').upsert(
@@ -67,7 +69,8 @@ function Main({ uid }) {
         const b = await supabase.from('tarjetas').upsert(
           TARJETAS_INICIALES.map(nombre => ({ user_id: uid, nombre })), { onConflict: 'user_id,nombre', ignoreDuplicates: true });
         if (b.error) throw b.error;
-        return reload();
+        if (yaSembre === true) throw new Error('No pude leer las categorías después de crearlas. Revisá que el SQL (schema.sql) se haya ejecutado completo.');
+        return reload(true);
       }
       const [movs, cuotas, tarjetas, pagos, cuentas, aMovs] = await Promise.all([
         traer('movimientos', 'fecha', 'created_at', 'id'), traer('cuotas', 'created_at', 'id'), traer('tarjetas', 'nombre'),
@@ -79,10 +82,11 @@ function Main({ uid }) {
       cuotas.forEach(p => { anios.add(p.anio_inicio); anios.add(Math.floor((ymIdx(p.anio_inicio, p.mes_inicio) + p.cuotas - 1) / 12)); });
       const alumnos = [...new Set(movs.map(m => m.alumno).filter(Boolean))].sort((a, b) => a.localeCompare(b));
       setD({ uid, cats, movs, cuotas, tarjetas, pagos, cuentas, aMovs, alumnos, anios: [...anios].filter(a => a <= ah.a + 1).sort() });
-    } catch (e) { toast(e.message || String(e), true); }
+    } catch (e) { setError(e.message || String(e)); toast(e.message || String(e), true); }
   }, [uid, toast]);
 
   useEffect(() => { reload(); }, [reload]);
+  const reintentar = () => reload();
 
   const abrirCargar = opts => {
     if (tab !== 'cargar') setFrom(tab);
@@ -98,11 +102,21 @@ function Main({ uid }) {
     if (error) { toast(error.message, true); reload(); }
   };
 
-  if (!d) return <div className="center">Cargando…</div>;
+  if (!d) return (
+    <div className="center">
+      {error ? (
+        <div style={{ maxWidth: 420, padding: 18 }}>
+          <div className="banner">No pude cargar tus datos: {error}</div>
+          <button className="btn" onClick={reintentar}>Reintentar</button>
+          <button className="btn sec" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
+        </div>
+      ) : 'Cargando…'}
+    </div>
+  );
 
   const hoy = new Date();
   const f = hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const props = { d, reload, toast, abrirCargar, upsertPago };
+  const props = { d, reload: () => reload(), toast, abrirCargar, upsertPago };
   const TABS = [['resumen', '📊 Resumen'], ['movs', '🧾 Movimientos'], ['tarjeta', '💳 Tarjeta'], ['ahorro', '💵 Ahorro']];
 
   return (
