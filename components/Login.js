@@ -8,17 +8,24 @@ export default function Login() {
   const [err, setErr] = useState('');
   const [cargando, setCargando] = useState(false);
 
+  const sinConfig = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
   async function entrar(e) {
     e.preventDefault();
     setCargando(true); setErr('');
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pass });
-    if (error) setErr('Email o contraseña incorrectos.');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pass });
+      if (error) setErr(`${error.message}${error.status ? ' (código ' + error.status + ')' : ''}`);
+    } catch (ex) {
+      setErr('No pude conectar con Supabase: ' + (ex.message || ex) + '. Revisá NEXT_PUBLIC_SUPABASE_URL.');
+    }
     setCargando(false);
   }
 
   return (
     <form className="login" onSubmit={entrar}>
       <h1>💰 Economía Yerbal</h1>
+      {sinConfig && <div className="banner">Faltan las variables NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY en Vercel (y hay que redeployar después de cargarlas).</div>}
       <label htmlFor="email">Email</label>
       <input id="email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
       <label htmlFor="pass">Contraseña</label>
